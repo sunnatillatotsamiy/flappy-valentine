@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Flappy Valentine</title>
+
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #70c5ce;
+        font-family: Arial, sans-serif;
+      }
+
+      #game {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+      }
+
+      #bird {
+        position: absolute;
+        width: 40px;
+        height: 40px;
+        background: yellow;
+        border-radius: 50%;
+        left: 100px;
+      }
+
+      .pipe {
+        position: absolute;
+        width: 60px;
+        background: green;
+      }
+
+      #score {
+        position: fixed;
+        top: 20px;
+        left: 20px;
+        font-size: 26px;
+        color: white;
+        font-weight: bold;
+      }
+
+      #message {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.6);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
+
+      #message div {
+        background: white;
+        padding: 30px;
+        border-radius: 15px;
+        font-size: 26px;
+        max-width: 400px;
+      }
+
+      .btn {
+        margin: 10px;
+        padding: 10px 25px;
+        font-size: 18px;
+        border-radius: 8px;
+        border: none;
+        cursor: pointer;
+      }
+
+      .yes {
+        background: #ff5fa2;
+        color: white;
+      }
+
+      .no {
+        background: #ccc;
+      }
+
+      .heart {
+        position: fixed;
+        font-size: 24px;
+        animation: floatUp 3s linear forwards;
+      }
+
+      @keyframes floatUp {
+        from {
+          transform: translateY(0);
+          opacity: 1;
+        }
+        to {
+          transform: translateY(-200px);
+          opacity: 0;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="score">Score: 0</div>
+
+    <div id="game">
+      <div id="bird"></div>
+    </div>
+
+    <div id="message"></div>
+
+    <script>
+      const bird = document.getElementById("bird");
+      const game = document.getElementById("game");
+      const message = document.getElementById("message");
+      const scoreEl = document.getElementById("score");
+
+      let birdY;
+      let velocity = 0;
+      let gravity = 0.28;
+
+      let pipes = [];
+      let passed = 0;
+      let gameOver = false;
+      let valentineEnding = false;
+      let gameStarted = false;
+
+      // ✅ WALL CONTROL
+      const TOTAL_WALLS = 14;
+      const LAST_WALL_INDEX = TOTAL_WALLS - 1;
+      let wallsCreated = 0;
+
+      window.onload = () => {
+        birdY = window.innerHeight / 2;
+        bird.style.top = birdY + "px";
+
+        setTimeout(() => {
+          gameStarted = true;
+          update();
+        }, 300);
+      };
+
+      function jump() {
+        if (!gameOver && gameStarted) velocity = -7;
+      }
+
+      document.addEventListener("click", jump);
+      document.addEventListener("keydown", (e) => {
+        if (e.code === "Space") jump();
+      });
+      document.addEventListener("touchstart", jump);
+
+      function update() {
+        if (gameOver) return;
+
+        velocity += gravity;
+        birdY += velocity;
+
+        if (birdY < 0) birdY = 0;
+        if (birdY > window.innerHeight - 40) {
+          endGame();
+          return;
+        }
+
+        bird.style.top = birdY + "px";
+
+        pipes.forEach((pipe) => {
+          pipe.x -= 2;
+          pipe.top.style.left = pipe.x + "px";
+          pipe.bottom.style.left = pipe.x + "px";
+
+          if (
+            100 < pipe.x + 60 &&
+            140 > pipe.x &&
+            (birdY < pipe.gapTop || birdY + 40 > pipe.gapBottom)
+          ) {
+            if (pipe.isLastWall) {
+              valentineEnding = true; // ❤️ ONLY HERE
+            }
+            endGame();
+          }
+
+          if (!pipe.passed && pipe.x + 60 < 100) {
+            pipe.passed = true;
+            passed++;
+            scoreEl.textContent = "Score: " + passed;
+          }
+        });
+
+        requestAnimationFrame(update);
+      }
+
+      // ✅ UPDATED PIPE CREATION LOGIC
+      function createPipe() {
+        if (gameOver || !gameStarted) return;
+        if (wallsCreated >= TOTAL_WALLS) return;
+
+        // ❤️ LAST WALL (SOLID)
+        if (wallsCreated === LAST_WALL_INDEX) {
+          const wall = document.createElement("div");
+          wall.className = "pipe";
+          wall.style.height = "100vh";
+          wall.style.left = "100vw";
+          wall.style.top = "0";
+          wall.style.background = "pink";
+
+          game.appendChild(wall);
+
+          pipes.push({
+            top: wall,
+            bottom: wall,
+            x: window.innerWidth,
+            gapTop: 0,
+            gapBottom: 0,
+            passed: false,
+            isLastWall: true, // ✅ MARK IT
+          });
+
+          wallsCreated++;
+          return;
+        }
+
+        // 🟢 NORMAL WALLS
+        const gap = 180;
+        const gapTop = Math.random() * (window.innerHeight - gap - 100) + 50;
+        const gapBottom = gapTop + gap;
+
+        const topPipe = document.createElement("div");
+        const bottomPipe = document.createElement("div");
+
+        topPipe.className = "pipe";
+        bottomPipe.className = "pipe";
+
+        topPipe.style.height = gapTop + "px";
+        topPipe.style.left = "100vw";
+        topPipe.style.top = "0";
+
+        bottomPipe.style.height = window.innerHeight - gapBottom + "px";
+        bottomPipe.style.left = "100vw";
+        bottomPipe.style.top = gapBottom + "px";
+
+        game.appendChild(topPipe);
+        game.appendChild(bottomPipe);
+
+        pipes.push({
+          top: topPipe,
+          bottom: bottomPipe,
+          x: window.innerWidth,
+          gapTop,
+          gapBottom,
+          passed: false,
+        });
+
+        wallsCreated++;
+      }
+
+      function endGame() {
+        if (gameOver) return;
+        gameOver = true;
+
+        if (valentineEnding) {
+          message.innerHTML = `
+            <div>
+              💔 You lost at 14th wall<br><br>
+              ❤️ But you won my heart.<br><br>
+              Will you be my Valentine?<br><br>
+              <button class="btn yes" onclick="goIGS()">Yes</button>
+              <button class="btn no" onclick="goIGH()">No</button>
+            </div>
+          `;
+          startHearts();
+        } else {
+          message.innerHTML = `
+            <div>
+              You lost!<br><br>
+              Try again
+              <br><br>
+              <button class="btn" onclick="location.reload()">Restart</button>
+            </div>
+          `;
+        }
+
+        message.style.display = "flex";
+      }
+
+      function startHearts() {
+        setInterval(() => {
+          const heart = document.createElement("div");
+          heart.className = "heart";
+          heart.textContent = "❤️";
+          heart.style.left = Math.random() * window.innerWidth + "px";
+          heart.style.bottom = "0";
+          document.body.appendChild(heart);
+          setTimeout(() => heart.remove(), 3000);
+        }, 300);
+      }
+
+      function goIGS() {
+        window.location.href = "https://instagram.com/sxnnxtilla";
+      }
+
+      function goIGH() {
+        window.location.href = "https://instagram.com/uarmyhope";
+      }
+
+      setInterval(createPipe, 2000);
+    </script>
+  </body>
+</html>
